@@ -8,8 +8,8 @@
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
       "dotnetRunMessages": true,
-      "launchUrl": "https://testsite1.127.0.0.1.nip.io:44366",
-      "applicationUrl": "https://testsite1.127.0.0.1.nip.io:44366;http://testsite1.127.0.0.1.nip.io:52410"
+      "launchUrl": "https://localhost:44366",
+      "applicationUrl": "https://localhost:44366;http://localhost:52410"
     }
   }
 }
