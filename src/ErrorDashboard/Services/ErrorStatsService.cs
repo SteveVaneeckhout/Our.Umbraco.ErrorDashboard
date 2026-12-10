@@ -10,6 +10,7 @@ using Umbraco.Cms.Api.Common.ViewModels.Pagination;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Infrastructure.Persistence.SqlSyntax;
 using Umbraco.Cms.Infrastructure.Scoping;
+using UmbConstants = Umbraco.Cms.Core.Constants;
 
 namespace Our.Umbraco.ErrorDashboard.Services;
 
@@ -59,48 +60,88 @@ public sealed class ErrorStatsService : IErrorStatsService
     // ---------------------------------------------------------------- aggregation
 
     /// <inheritdoc />
+    /// <remarks>
+    ///     Works through the backlog a batch at a time until it has caught up. A single batch per run
+    ///     capped the package at 20 000 reports an hour: a busier site fell further behind every hour,
+    ///     and once the backlog was older than <c>RawRetentionDays</c> pruning deleted reports that had
+    ///     never been counted.
+    /// </remarks>
     public Task<int> AggregateAsync(CancellationToken cancellationToken = default)
     {
         ErrorDashboardOptions options = _options.CurrentValue;
-        long watermark = ReadWatermark();
-        DateTime cutoff = DateTime.UtcNow - CommitSettleTime;
 
+        // Fixed once per run, so a steady stream of new reports cannot keep the loop going forever.
+        DateTime cutoff = DateTime.UtcNow - CommitSettleTime;
+        var total = 0;
+
+        while (cancellationToken.IsCancellationRequested is false)
+        {
+            (int folded, bool more) = AggregateBatch(options, cutoff);
+            total += folded;
+
+            if (more is false)
+            {
+                break;
+            }
+        }
+
+        return Task.FromResult(total);
+    }
+
+    /// <summary>Folds one batch in, in its own transaction.</summary>
+    /// <returns>How many rows were folded in, and whether there may be more ready to fold.</returns>
+    private (int Folded, bool More) AggregateBatch(ErrorDashboardOptions options, DateTime cutoff)
+    {
         using IScope scope = _scopeProvider.CreateScope();
+
+        // Two runs at once - the hourly job and "Recompute now", possibly on different servers - would
+        // both read the same watermark and count the same rows twice. Umbraco has no lock of this
+        // package's own to take, so this borrows the one guarding umbracoKeyValue, where the watermark
+        // lives: the second run waits here until the first has committed, then reads the watermark the
+        // first one moved.
+        scope.EagerWriteLock(UmbConstants.Locks.KeyValues);
+
+        long watermark = ReadWatermark();
         ISqlSyntaxProvider syntax = scope.SqlContext.SqlSyntax;
         string reports = syntax.GetQuotedTableName(NelReportDto.TableName_);
 
         // SkipTake rather than a TOP/LIMIT clause of our own: NPoco renders the paging keywords for
         // whichever provider is configured, and they are the one part of these statements that
         // GetQuotedTableName/GetQuotedColumnName cannot make portable.
-        List<NelReportDto> rows = scope.Database.SkipTake<NelReportDto>(
+        List<NelReportDto> fetched = scope.Database.SkipTake<NelReportDto>(
             0,
             AggregationBatchSize,
             $"""
              SELECT *
              FROM {reports}
              WHERE {syntax.GetQuotedColumnName("id")} > @0
-               AND {syntax.GetQuotedColumnName("receivedUtc")} <= @1
              ORDER BY {syntax.GetQuotedColumnName("id")}
              """,
-            watermark,
-            cutoff);
+            watermark);
+
+        // Stop at the first row that is too young, rather than filtering it out in the query. The
+        // watermark is the highest id folded in, so a young row skipped over while an older one after
+        // it was counted would sit below the watermark for good and never be counted. Receipt times
+        // do not follow ids exactly - concurrent requests, and servers whose clocks disagree - so
+        // that was not hypothetical.
+        List<NelReportDto> rows = [.. fetched.TakeWhile(row => row.ReceivedUtc <= cutoff)];
 
         if (rows.Count == 0)
         {
             scope.Complete();
-            return Task.FromResult(0);
+            return (0, false);
         }
 
         ApplyHourlyDeltas(scope, syntax, rows);
         ApplyUrlDailyDeltas(scope, syntax, rows, options.TopPathsPerDay);
 
-        long newWatermark = rows.Max(row => row.Id);
+        long newWatermark = rows[^1].Id;
+        WriteWatermark(newWatermark);
         scope.Complete();
 
-        WriteWatermark(newWatermark);
         _logger.LogInformation("Aggregated {Count} network error report(s) up to id {Watermark}.", rows.Count, newWatermark);
 
-        return Task.FromResult(rows.Count);
+        return (rows.Count, rows.Count == AggregationBatchSize);
     }
 
     /// <summary>
@@ -314,12 +355,16 @@ public sealed class ErrorStatsService : IErrorStatsService
 
         // Pruned on receipt rather than occurrence, so a row is always kept for the full retention
         // period after it arrived - a late report cannot land in a window that has already been swept.
+        // Never past the watermark, though: a report that has not been counted yet is kept until it has
+        // been, however old it is, or a backlog would be deleted rather than caught up on.
         int removed = scope.Database.Execute(
             $"""
              DELETE FROM {syntax.GetQuotedTableName(NelReportDto.TableName_)}
              WHERE {syntax.GetQuotedColumnName("receivedUtc")} < @0
+               AND {syntax.GetQuotedColumnName("id")} <= @1
              """,
-            now.AddDays(-options.RawRetentionDays));
+            now.AddDays(-options.RawRetentionDays),
+            ReadWatermark());
 
         removed += scope.Database.Execute(
             $"""
@@ -374,9 +419,9 @@ public sealed class ErrorStatsService : IErrorStatsService
             });
         }
 
-        DateTime windowStart = now.AddHours(-24);
+        DateTime windowStart = ObservationWindowStart(now);
         long observed = errors
-            .Where(bucket => bucket.BucketUtc >= NelReportParser.ToUtcHour(windowStart))
+            .Where(bucket => bucket.BucketUtc >= windowStart)
             .Sum(bucket => bucket.RawCount);
 
         // Judged against the same host filter the rest of the page is showing, so the verdict always
@@ -438,17 +483,67 @@ public sealed class ErrorStatsService : IErrorStatsService
             .GroupBy(bucket => bucket.BucketUtc.Date)
             .ToDictionary(group => group.Key, group => group.Sum(bucket => bucket.RawCount));
 
-        // A day with no rows is a real zero, not missing data - the site was up and nothing broke - so
-        // it belongs in the baseline. Dropping it would make the site look noisier than it is.
-        List<double> baseline = [];
-        for (int offset = 0; offset < days; offset++)
+        return Task.FromResult(BuildBaseline(byDay, end, days, FindFirstBucket()));
+    }
+
+    /// <summary>
+    ///     One count per complete day in the <paramref name="days" /> before <paramref name="end" />,
+    ///     limited to the days the package was actually collecting.
+    /// </summary>
+    /// <param name="firstBucketUtc">
+    ///     The earliest hour anything was recorded for, on any host, or null if nothing ever was.
+    /// </param>
+    /// <remarks>
+    ///     A day with no rows is a real zero, not missing data - the site was up and nothing broke - so
+    ///     it belongs in the baseline. But only from the day the package started collecting: before that
+    ///     there were no reports because there was nothing to send them to. Zero-filling those days as
+    ///     well made every baseline the full fourteen days from the first hour, so the
+    ///     <c>MinBaselineDays</c> gate never held, and a site whose normal is fifty errors a day was
+    ///     told on its first day that fifty was a spike.
+    ///     <para>
+    ///         The first day is left out too, since collection started partway through it. Every host
+    ///         shares the start, deliberately: a host that has been quiet since the package went in has
+    ///         a genuine run of zeros behind it, and a per-host start would discard exactly the history
+    ///         that makes its first burst of errors worth an alert.
+    ///     </para>
+    /// </remarks>
+    internal static IReadOnlyList<double> BuildBaseline(
+        IReadOnlyDictionary<DateTime, long> countsByDay,
+        DateTime end,
+        int days,
+        DateTime? firstBucketUtc)
+    {
+        if (firstBucketUtc is null)
         {
-            DateTime day = start.AddDays(offset);
-            baseline.Add(byDay.TryGetValue(day, out long count) ? count : 0);
+            return [];
         }
 
-        return Task.FromResult<IReadOnlyList<double>>(baseline);
+        DateTime firstFullDay = firstBucketUtc.Value.Date.AddDays(1);
+        DateTime start = end.AddDays(-days);
+        if (start < firstFullDay)
+        {
+            start = firstFullDay;
+        }
+
+        List<double> baseline = [];
+        for (DateTime day = start; day < end; day = day.AddDays(1))
+        {
+            baseline.Add(countsByDay.TryGetValue(day, out long count) ? count : 0);
+        }
+
+        return baseline;
     }
+
+    /// <summary>
+    ///     The start of the rolling window the alert test judges: the current hour and the 23 before it.
+    /// </summary>
+    /// <remarks>
+    ///     Counts are hourly buckets, so the window is a whole number of them. Taking the bucket that
+    ///     contained "now minus 24 hours" as well, as this used to, judged up to 25 hours against a
+    ///     baseline of 24-hour days, and overstated every observation by as much as an hour's errors.
+    /// </remarks>
+    internal static DateTime ObservationWindowStart(DateTime nowUtc) =>
+        NelReportParser.ToUtcHour(nowUtc).AddHours(-23);
 
     /// <inheritdoc />
     public Task<long> GetWindowCountAsync(
@@ -881,9 +976,50 @@ public sealed class ErrorStatsService : IErrorStatsService
             watermark);
     }
 
+    /// <summary>The earliest hour anything was recorded for, on any host - when collection began.</summary>
+    /// <remarks>
+    ///     The hourly table is never pruned, so its first row outlives the raw reports it came from.
+    /// </remarks>
+    private DateTime? FindFirstBucket()
+    {
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        ISqlSyntaxProvider syntax = scope.SqlContext.SqlSyntax;
+
+        DateTime? first = scope.Database.ExecuteScalar<DateTime?>(
+            $"""
+             SELECT MIN({syntax.GetQuotedColumnName("bucketUtc")})
+             FROM {syntax.GetQuotedTableName(StatHourlyDto.TableName_)}
+             """);
+
+        return first is null ? null : DateTime.SpecifyKind(first.Value, DateTimeKind.Utc);
+    }
+
+    /// <summary>
+    ///     Reads the stored watermark straight from <c>umbracoKeyValue</c>, inside whatever scope is
+    ///     ambient - which, during aggregation, is the one holding the lock.
+    /// </summary>
+    /// <remarks>
+    ///     Not through <see cref="IKeyValueService" />: the watermark is the one value here that
+    ///     another server may have just moved, so it is read from the table rather than from anything
+    ///     that might be holding an older copy.
+    /// </remarks>
+    private string? ReadWatermarkValue()
+    {
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        ISqlSyntaxProvider syntax = scope.SqlContext.SqlSyntax;
+
+        return scope.Database.ExecuteScalar<string?>(
+            $"""
+             SELECT {syntax.GetQuotedColumnName("value")}
+             FROM {syntax.GetQuotedTableName(UmbConstants.DatabaseSchema.Tables.KeyValue)}
+             WHERE {syntax.GetQuotedColumnName("key")} = @0
+             """,
+            WatermarkKey);
+    }
+
     private long ReadWatermark()
     {
-        string? value = _keyValueService.GetValue(WatermarkKey);
+        string? value = ReadWatermarkValue();
         if (value is null)
         {
             return 0;
@@ -895,7 +1031,7 @@ public sealed class ErrorStatsService : IErrorStatsService
 
     private DateTime? ReadWatermarkTimestamp()
     {
-        string? value = _keyValueService.GetValue(WatermarkKey);
+        string? value = ReadWatermarkValue();
         if (value is null)
         {
             return null;

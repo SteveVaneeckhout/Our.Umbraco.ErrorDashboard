@@ -141,9 +141,10 @@ public class NotFoundMetricsHandler : INotificationAsyncHandler<ErrorReportsRece
 
 Things to know:
 
-- **Handlers run on the background writer, never in a visitor's request, but the writer waits for
-  them.** A slow handler holds up storage. If you call a remote API, send the whole batch in one
-  request, or hand the reports to your own queue and return.
+- **Handlers run in the background, never in a visitor's request, and storage does not wait for
+  them.** Up to 100 stored batches queue up for a slow handler; beyond that the oldest are skipped,
+  with a warning in the log, and the dashboards are unaffected either way. If you call a remote API,
+  send the whole batch in one request. On shutdown, handlers get five seconds to finish.
 - **A handler that throws is logged and ignored.** The reports are already stored.
 - **Handlers have no HTTP request and no DI scope.** Umbraco resolves them from the root provider, so
   inject `IServiceScopeFactory` rather than a scoped service.
@@ -186,6 +187,21 @@ Everything has a working default; the whole section is optional.
 Set `SuccessFraction` above zero if you want error *rates* rather than error counts — it samples
 successful requests to give the denominator. It costs you extra reports from every visitor, so it is
 off by default.
+
+### Behind a reverse proxy, load balancer or CDN
+
+If something in front of the site terminates TLS or forwards requests — Cloudflare, Azure Front
+Door, an nginx or IIS reverse proxy — enable ASP.NET Core's
+[Forwarded Headers Middleware](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer)
+and call `app.UseForwardedHeaders()` before `app.UseUmbraco()`. Without it, the package sees the
+proxy rather than the visitor:
+
+- **No reporting policy is sent.** Browsers only accept one over HTTPS, and the request looks like
+  plain HTTP. The package logs a warning the first time this happens.
+- **Every visitor shares one rate limit.** The limit is per client IP, and every request comes from
+  the proxy's address.
+- **The policy can name the wrong host** if the proxy rewrites `Host`, sending reports somewhere the
+  browser cannot reach.
 
 ## Privacy
 
