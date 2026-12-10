@@ -36,6 +36,11 @@ updates:
       umbraco-backoffice:
         patterns:
           - '@umbraco-cms/*'
+    ignore:
+      # TypeScript 7 is the native compiler, with no JavaScript API; @hey-api/openapi-ts needs that
+      # API to generate the client. Lift this once hey-api supports 7.
+      - dependency-name: 'typescript'
+        versions: ['>=7']
 
   - package-ecosystem: github-actions
     directory: /
@@ -79,6 +84,10 @@ updates:
     ignore:
       - dependency-name: '@umbraco-cms/*'
         update-types: ['version-update:semver-major']
+      # TypeScript 7 is the native compiler, with no JavaScript API; @hey-api/openapi-ts needs that
+      # API to generate the client. Lift this once hey-api supports 7.
+      - dependency-name: 'typescript'
+        versions: ['>=7']
 
   - package-ecosystem: github-actions
     directory: /
@@ -123,6 +132,10 @@ updates:
     ignore:
       - dependency-name: '@umbraco-cms/*'
         update-types: ['version-update:semver-major']
+      # TypeScript 7 is the native compiler, with no JavaScript API; @hey-api/openapi-ts needs that
+      # API to generate the client. Lift this once hey-api supports 7.
+      - dependency-name: 'typescript'
+        versions: ['>=7']
 
   - package-ecosystem: github-actions
     directory: /
