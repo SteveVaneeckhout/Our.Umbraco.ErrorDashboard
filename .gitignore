@@ -499,12 +499,6 @@ node_modules/
 # MCP client credentials. .env.example documents the keys; the values are per-machine.
 .env
 
-# The dev certificate is committed deliberately, against the *.pfx rule above. appsettings.json
-# points Kestrel at it, so without it `dotnet run` fails on the endpoint and the clone-and-run
-# story does not work. It is a self-signed wildcard for *.127.0.0.1.nip.io, which resolves to
-# loopback only, and ssl/New-NipIoCertificate.ps1 regenerates it.
-!/src/Cms/ssl/nip-io-wildcard.pfx
-
 # ModelsBuilder's "models are out of date" marker: transient state, not source.
 /src/Cms/umbraco/models/ood.flag
 
