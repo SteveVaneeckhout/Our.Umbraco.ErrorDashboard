@@ -78,6 +78,13 @@ authoritative to check against, and it falls back to the request host. That fall
 strong as whatever host filtering sits in front of the application, so the Alerts tab shows the
 accepted host list and flags the fallback explicitly rather than leaving it implicit.
 
+**Behind a proxy or CDN, the host application has to enable forwarded headers.** The middleware reads
+`Request.IsHttps`, `Request.Host` and `Connection.RemoteIpAddress`, and without
+`app.UseForwardedHeaders()` ahead of `app.UseUmbraco()` those describe the proxy: no policy is sent,
+since the request looks like plain HTTP, and every visitor shares the proxy's rate limit. The package
+cannot trust `X-Forwarded-*` on its own — anyone can send them — so it logs a warning the first time
+it skips the policy on plain HTTP and the README says what to configure.
+
 **Nothing identifying is stored,** with one deliberate exception: the report's `referrer`, which is
 the only way to answer "what is still linking to this 404". The body's `server_ip` is *our* address
 as the browser resolved it, not the visitor's. Client IP and user-agent are not persisted, and query
@@ -109,8 +116,16 @@ collector.
   stored rows or come to depend on the table layout. It has no `Id`, because NPoco's
   `InsertBatch` does not read back generated keys. A test fails if a new column is neither copied
   nor listed as storage-only.
-- **Handler exceptions are caught inside the publish call.** If they reached the drain loop, the loop
-  would back off for thirty seconds over a batch that had been stored perfectly well.
+- **Handler exceptions are caught inside the publish call.** If they escaped, they would end the
+  notification loop for the rest of the process lifetime.
+- **Handlers run on their own loop, fed by a bounded channel of stored batches.** Awaited inline, a
+  slow handler held up every write behind it; the queue filled, and the queue sheds its oldest
+  reports when full, so one slow handler cost the dashboards their data. Now storage never waits.
+  If handlers fall 100 batches behind, the oldest *notifications* are dropped with a warning — the
+  rows are stored regardless. On shutdown handlers get five seconds to finish, then are cancelled.
+
+On shutdown the writer stores the batch in hand **and everything still queued behind it**. It used to
+store only the batch, so a restart lost whatever was in the queue.
 
 ### Aggregation is watermarked, and buckets on when the error happened
 
@@ -121,7 +136,16 @@ tracking progress by row id in `umbracoKeyValue`. Two things that look like deta
   late and in batches; bucketing on receipt manufactures a spike every time a batch lands.
 - Rows newer than one minute are left for the next run. Identity is assigned at insert but only
   becomes visible at commit, so in a load-balanced setup a lower id can appear after a higher one has
-  already been passed.
+  already been passed. The run **stops at the first such row** rather than filtering it out: receipt
+  times do not follow ids exactly, and a young row skipped while an older one after it was counted
+  would sit below the watermark for good.
+- A run works through the backlog in batches of 20 000, each in its own transaction, until it has
+  caught up; one batch per hour capped the package at 20 000 reports an hour. Pruning never deletes a
+  raw row above the watermark, however old, so a backlog is counted late rather than lost.
+- Each batch takes Umbraco's `KeyValues` write lock before reading the watermark. The hourly job and
+  "Recompute now" can overlap, on different servers too, and without the lock both counted the same
+  rows. Alerting takes the same lock to check the cooldown and record the alert in one step, before
+  any email goes out, so two runs cannot both send.
 
 `errorDashboardStatUrlDaily` is capped at `TopPathsPerDay` distinct paths per day; the tail collapses
 into a single `(other)` row. A site being scanned for nonexistent URLs would otherwise add a row per
@@ -190,7 +214,11 @@ risk in this feature lives in thirty lines of arithmetic, and this is the only w
 without running a site for a fortnight and breaking it on purpose.
 
 It computes the modified z-score (Iglewicz–Hoaglin) of the last 24 hours against the preceding 14
-complete days:
+complete days. The 24 hours are 24 hourly buckets, the current one included. The baseline holds only
+the complete days **since collection began** — the day of the first stored bucket on any host is
+partial and left out — so a new install has fewer than 14 days and `MinBaselineDays` holds it back.
+Days before that used to be counted as zeros, which made every site's own normal look like a spike on
+its first day.
 
 ```
 median = Median(baseline)
@@ -245,8 +273,12 @@ user to sign another up for email they did not ask for.
 `CanSendRequiredEmail()` first and the dashboard shows a warning. Without that, alerts would vanish
 without trace.
 
-An alert row is written even when the email fails. The dashboard history is the fallback channel;
-losing it as well would leave no evidence anything happened.
+An alert row is written even when the email fails — it is written first, in fact, as the claim
+described under aggregation. The dashboard history is the fallback channel; losing it as well would
+leave no evidence anything happened.
+
+Each subscriber gets their own message. One message per language used to carry every subscriber of
+that language in `To:`, handing each of them everyone else's address.
 
 ### Prose is a UI concern, so the API sends data
 

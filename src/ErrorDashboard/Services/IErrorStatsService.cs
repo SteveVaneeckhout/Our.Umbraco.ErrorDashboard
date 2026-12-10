@@ -25,6 +25,10 @@ public interface IErrorStatsService
     ///     Daily error counts for the complete days preceding <paramref name="beforeUtc" />, oldest
     ///     first. This is the alert baseline.
     /// </summary>
+    /// <remarks>
+    ///     At most <paramref name="days" /> values, and fewer while the package has been collecting for
+    ///     less time than that: days before collection began are not counted as zeros.
+    /// </remarks>
     Task<IReadOnlyList<double>> GetDailyBaselineAsync(
         string? host,
         DateTime beforeUtc,

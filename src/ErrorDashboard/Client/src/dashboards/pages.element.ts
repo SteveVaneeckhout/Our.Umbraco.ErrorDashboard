@@ -80,7 +80,15 @@ export class ErrorDashboardPagesElement extends UmbLitElement {
     this._hosts = data ? [...data] : [];
   }
 
+  /**
+   * Number each load, so a slow response cannot overwrite the one for newer filters or a newer page,
+   * nor a slow referrer list fill a panel that has since been closed or reopened.
+   */
+  #request = 0;
+  #referrerRequest = 0;
+
   async #load() {
+    const request = ++this.#request;
     this._loading = true;
 
     const { data } = await tryExecute(
@@ -99,6 +107,8 @@ export class ErrorDashboardPagesElement extends UmbLitElement {
       { disableNotifications: false },
     );
 
+    if (request !== this.#request) return;
+
     this._pages = data?.items ? [...data.items] : [];
     this._total = data?.total ?? 0;
     this._loading = false;
@@ -109,8 +119,10 @@ export class ErrorDashboardPagesElement extends UmbLitElement {
   }
 
   #closeReferrers() {
+    this.#referrerRequest++;
     this._openRow = undefined;
     this._referrers = undefined;
+    this._referrersLoading = false;
   }
 
   async #showReferrers(page: OffendingPageResponseModel) {
@@ -121,6 +133,7 @@ export class ErrorDashboardPagesElement extends UmbLitElement {
       return;
     }
 
+    const request = ++this.#referrerRequest;
     this._openRow = key;
     this._referrers = undefined;
     this._referrersLoading = true;
@@ -131,11 +144,11 @@ export class ErrorDashboardPagesElement extends UmbLitElement {
       { disableNotifications: false },
     );
 
-    // Guard against a slow response for a row the user has since closed or replaced.
-    if (this._openRow === key) {
-      this._referrers = data;
-    }
+    // A response for a panel the user has since closed or replaced, the loading flag included: that
+    // belongs to whichever panel is open now.
+    if (request !== this.#referrerRequest) return;
 
+    this._referrers = data;
     this._referrersLoading = false;
   }
 

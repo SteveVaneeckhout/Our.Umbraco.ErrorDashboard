@@ -37,6 +37,9 @@ public sealed class NelPolicyMiddleware : IMiddleware
     /// <summary>Cached header values, rebuilt only when configuration or host changes.</summary>
     private volatile CachedHeaders? _cachedHeaders;
 
+    /// <summary>Set once the plain-HTTP warning has been logged.</summary>
+    private int _warnedAboutPlainHttp;
+
     public NelPolicyMiddleware(
         IOptionsMonitor<ErrorDashboardOptions> options,
         INelReportQueue queue,
@@ -93,6 +96,7 @@ public sealed class NelPolicyMiddleware : IMiddleware
         // NEL policies are only stored for secure origins, so on plain HTTP the headers are pure waste.
         if (context.Request.IsHttps is false)
         {
+            WarnOnceAboutPlainHttp();
             return;
         }
 
@@ -105,6 +109,29 @@ public sealed class NelPolicyMiddleware : IMiddleware
                 return Task.CompletedTask;
             },
             (this, context, options));
+    }
+
+    /// <summary>
+    ///     Says, once per process, that the policy is being skipped on plain HTTP.
+    /// </summary>
+    /// <remarks>
+    ///     Behind a proxy that terminates TLS, every request looks like plain HTTP unless the host
+    ///     application enables forwarded headers - and the package then does nothing at all, silently.
+    ///     It cannot fix that itself: <c>X-Forwarded-Proto</c> is only trustworthy from a known proxy,
+    ///     which is the host's to configure.
+    /// </remarks>
+    private void WarnOnceAboutPlainHttp()
+    {
+        if (Interlocked.Exchange(ref _warnedAboutPlainHttp, 1) == 1)
+        {
+            return;
+        }
+
+        _logger.LogWarning(
+            "A request arrived over plain HTTP, so no Network Error Logging policy was sent with it: browsers "
+            + "only accept one over HTTPS. If this site sits behind a proxy, load balancer or CDN that "
+            + "terminates TLS, call app.UseForwardedHeaders() before app.UseUmbraco() so the request is "
+            + "seen as HTTPS. This is logged once.");
     }
 
     private void WritePolicyHeaders(HttpContext context, ErrorDashboardOptions options)

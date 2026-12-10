@@ -1,7 +1,7 @@
 {
   "id": "ErrorDashboard",
   "name": "ErrorDashboard",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "allowTelemetry": true,
   "extensions": [
     {

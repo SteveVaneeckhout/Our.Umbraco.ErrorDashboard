@@ -41,6 +41,9 @@ public class ReportHostValidatorTests
     [DataRow("")]
     [DataRow("   ")]
     [DataRow("*")]
+    // Culture-only wildcards: "*" plus the node id. Read as a host, 1056 is the IP 0.0.4.32.
+    [DataRow("*1056")]
+    [DataRow("*1")]
     public void EntriesThatNameNoHost_AreSkipped(string? domainName)
     {
         Assert.IsNull(ReportHostValidator.NormaliseDomainToHost(domainName));
