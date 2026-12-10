@@ -1,19 +1,31 @@
 version: 2
 
-# Dependabot only reads this file from the default branch, so the LTS branches are configured here
-# too, with target-branch. main follows the latest Umbraco; v17/main stays on Umbraco 17.
+# Dependabot only reads this file from the default branch, so the older lines are configured here
+# too, with target-branch. main follows the latest Umbraco; v18/main stays on Umbraco 18 and
+# v17/main on the Umbraco 17 LTS. On those, a major bump of anything Umbraco-versioned would be a
+# port, which is what main is for - so only minors and patches are proposed there.
+#
+# NuGet is split by directory on purpose. The harness (src/Cms) takes every Umbraco update, but the
+# package's own Umbraco.Cms.* range is its floor: raising it forces every consumer to upgrade Umbraco
+# and gains nothing, so it is never proposed and only moves with a port. Microsoft.AspNetCore.OpenApi
+# majors follow the target framework, so they move with a port too.
 
 updates:
   - package-ecosystem: nuget
-    directory: /
+    directories: ['/src/Cms', '/src/ErrorDashboard.Tests']
     schedule:
       interval: monthly
     open-pull-requests-limit: 5
-    groups:
-      # Umbraco's packages move together; a PR each is noise.
-      umbraco:
-        patterns:
-          - 'Umbraco.Cms.*'
+
+  - package-ecosystem: nuget
+    directory: /src/ErrorDashboard
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: 'Umbraco.Cms*'
+      - dependency-name: 'Microsoft.AspNetCore.OpenApi'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: npm
     directory: /src/ErrorDashboard/Client
@@ -30,22 +42,72 @@ updates:
     schedule:
       interval: monthly
 
-  # Umbraco 17 LTS. A major bump of anything Umbraco-versioned would be a port to 18, which is what
-  # main is for - so only minors and patches are proposed here.
+  # Umbraco 18.
   - package-ecosystem: nuget
-    directory: /
-    target-branch: v17/main
+    directories: ['/src/Cms', '/src/ErrorDashboard.Tests']
+    target-branch: v18/main
     schedule:
       interval: monthly
     open-pull-requests-limit: 5
-    groups:
-      umbraco:
-        patterns:
-          - 'Umbraco.Cms.*'
     ignore:
       - dependency-name: 'Umbraco.Cms*'
         update-types: ['version-update:semver-major']
       - dependency-name: 'uSync'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: nuget
+    directory: /src/ErrorDashboard
+    target-branch: v18/main
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: 'Umbraco.Cms*'
+      - dependency-name: 'Microsoft.AspNetCore.OpenApi'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: npm
+    directory: /src/ErrorDashboard/Client
+    target-branch: v18/main
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      umbraco-backoffice:
+        patterns:
+          - '@umbraco-cms/*'
+    ignore:
+      - dependency-name: '@umbraco-cms/*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: v18/main
+    schedule:
+      interval: monthly
+
+  # Umbraco 17 LTS.
+  - package-ecosystem: nuget
+    directories: ['/src/Cms', '/src/ErrorDashboard.Tests']
+    target-branch: v17/main
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: 'Umbraco.Cms*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'uSync'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: nuget
+    directory: /src/ErrorDashboard
+    target-branch: v17/main
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: 'Umbraco.Cms*'
+      - dependency-name: 'Microsoft.AspNetCore.OpenApi'
         update-types: ['version-update:semver-major']
 
   - package-ecosystem: npm
