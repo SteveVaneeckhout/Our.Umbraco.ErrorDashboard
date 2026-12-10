@@ -15,8 +15,9 @@ docs/               these documents
 
 ## Prerequisites
 
-- **.NET 10 SDK**
-- **Node 22+** (the backoffice client is TypeScript built with Vite)
+- **.NET 10 SDK** (or the .NET 11 SDK with the .NET 10 runtime)
+- **Node 24.13+** (the backoffice client is TypeScript built with Vite; `@umbraco-cms/backoffice`
+  requires it)
 
 Nothing else. The site uses SQLite, created on first run.
 
