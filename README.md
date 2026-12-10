@@ -50,13 +50,14 @@ the **17.x line**, for the Umbraco 17 LTS.
 
 | Umbraco | Package | Branch |
 | --- | --- | --- |
-| 18 | 18.x | [`main`](https://github.com/SteveVaneeckhout/Our.Umbraco.ErrorDashboard/tree/main) |
+| 19 | 19.x | [`main`](https://github.com/SteveVaneeckhout/Our.Umbraco.ErrorDashboard/tree/main) |
+| 18 | 18.x | [`v18/main`](https://github.com/SteveVaneeckhout/Our.Umbraco.ErrorDashboard/tree/v18/main) |
 | 17 LTS | 17.x | [`v17/main`](https://github.com/SteveVaneeckhout/Our.Umbraco.ErrorDashboard/tree/v17/main) |
 
 ## Install
 
 Ask for the 17.x line explicitly. A plain `dotnet add package` picks the newest version, which
-targets Umbraco 18:
+targets the newest Umbraco:
 
 ```bash
 dotnet add package Our.Umbraco.ErrorDashboard --version "17.*"
