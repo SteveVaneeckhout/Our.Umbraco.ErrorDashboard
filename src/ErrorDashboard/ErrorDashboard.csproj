@@ -25,8 +25,8 @@
   <ItemGroup>
     <PackageReference Include="Umbraco.Cms.Api.Common" Version="[18.2.0,19.0.0)" />
     <PackageReference Include="Umbraco.Cms.Api.Management" Version="[18.2.0,19.0.0)" />
-    <PackageReference Include="Umbraco.Cms.Web.Common" Version="[18.2.0,19.0.0)" />
-    <PackageReference Include="Umbraco.Cms.Web.Website" Version="[18.2.0,19.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Web.Common" Version="[18.4.0, 19.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Web.Website" Version="[18.4.0, 19.0.0)" />
 
     <!--
       Microsoft.AspNetCore.OpenApi is available transitively from the Umbraco packages above, but we
