@@ -15,8 +15,9 @@ docs/               these documents
 
 ## Prerequisites
 
-- **.NET 10 SDK**
-- **Node 22+** (the backoffice client is TypeScript built with Vite)
+- **.NET 11 SDK**
+- **Node 24.13+** (the backoffice client is TypeScript built with Vite; `@umbraco-cms/backoffice`
+  requires it)
 
 Nothing else. The site uses SQLite, created on first run.
 
@@ -36,7 +37,7 @@ On first boot the site, unattended:
 1. creates `src/Cms/umbraco/Data/Umbraco.sqlite.db`,
 2. installs Umbraco and the admin user,
 3. runs the package migration that creates the five `errorDashboard*` tables,
-4. and imports every document type, data type, template and document from `src/Cms/uSync/v18`
+4. and imports every document type, data type, template and document from `src/Cms/uSync/v19`
    (`uSync:Settings:ImportOnFirstBoot`).
 
 Then open **https://localhost:44366/umbraco** and sign in:
