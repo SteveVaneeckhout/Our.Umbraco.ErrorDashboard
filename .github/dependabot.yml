@@ -16,6 +16,13 @@ updates:
     schedule:
       interval: monthly
     open-pull-requests-limit: 5
+    ignore:
+      # src/Cms (and the tests) reference the package project, and Dependabot follows project
+      # references into it, so the package's rules apply here too. The harness itself references
+      # only Umbraco.Cms, which the first pattern does not match.
+      - dependency-name: 'Umbraco.Cms.*'
+      - dependency-name: 'Microsoft.AspNetCore.OpenApi'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: nuget
     directory: /src/ErrorDashboard
@@ -55,6 +62,12 @@ updates:
       interval: monthly
     open-pull-requests-limit: 5
     ignore:
+      # src/Cms (and the tests) reference the package project, and Dependabot follows project
+      # references into it, so the package's rules apply here too. The harness itself references
+      # only Umbraco.Cms, which the first pattern does not match.
+      - dependency-name: 'Umbraco.Cms.*'
+      - dependency-name: 'Microsoft.AspNetCore.OpenApi'
+        update-types: ['version-update:semver-major']
       - dependency-name: 'Umbraco.Cms*'
         update-types: ['version-update:semver-major']
       - dependency-name: 'uSync'
@@ -103,6 +116,12 @@ updates:
       interval: monthly
     open-pull-requests-limit: 5
     ignore:
+      # src/Cms (and the tests) reference the package project, and Dependabot follows project
+      # references into it, so the package's rules apply here too. The harness itself references
+      # only Umbraco.Cms, which the first pattern does not match.
+      - dependency-name: 'Umbraco.Cms.*'
+      - dependency-name: 'Microsoft.AspNetCore.OpenApi'
+        update-types: ['version-update:semver-major']
       - dependency-name: 'Umbraco.Cms*'
         update-types: ['version-update:semver-major']
       - dependency-name: 'uSync'
