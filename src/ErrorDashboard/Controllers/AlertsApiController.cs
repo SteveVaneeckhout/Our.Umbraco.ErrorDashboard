@@ -120,7 +120,7 @@ public class AlertsApiController : ErrorDashboardApiControllerBase
             MinObserved = options.Alerts.MinObserved,
             MinRatio = options.Alerts.MinRatio,
             CooldownHours = options.Alerts.CooldownHours,
-            CanSendEmail = _emailSender.CanSendRequiredEmail(),
+            CanSendEmail = _emailSender.IsEmailConfigured(),
         });
     }
 

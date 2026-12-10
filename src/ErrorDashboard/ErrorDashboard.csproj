@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
@@ -13,7 +13,7 @@
     <Product>Error Dashboard for Umbraco</Product>
     <Title>Error Dashboard for Umbraco</Title>
     <Description>Tracks the errors real visitors actually hit - 404s, 500s, TLS and DNS failures - by asking their browsers to report them through Network Error Logging, then shows them on three Settings dashboards and emails subscribed users when a site's error volume goes abnormal. Server logs record what the server thinks it served; NEL moves the observation point into the browser, so it also catches certificate problems, connection resets and failures on assets served from a CDN. Note that NEL is Chromium-only, so every figure is a lower bound rather than a count.</Description>
-    <PackageTags>umbraco umbraco-marketplace umbraco-package umbraco-18 backoffice dashboard errors monitoring nel network-error-logging 404 alerts</PackageTags>
+    <PackageTags>umbraco umbraco-marketplace umbraco-package umbraco-19 backoffice dashboard errors monitoring nel network-error-logging 404 alerts</PackageTags>
     <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -23,10 +23,10 @@
 
   <!-- Per-project - with versions -->
   <ItemGroup>
-    <PackageReference Include="Umbraco.Cms.Api.Common" Version="[18.2.0,19.0.0)" />
-    <PackageReference Include="Umbraco.Cms.Api.Management" Version="[18.2.0,19.0.0)" />
-    <PackageReference Include="Umbraco.Cms.Web.Common" Version="[18.2.0,19.0.0)" />
-    <PackageReference Include="Umbraco.Cms.Web.Website" Version="[18.2.0,19.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Api.Common" Version="[19.0.0,20.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Api.Management" Version="[19.0.0,20.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Web.Common" Version="[19.0.0,20.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Web.Website" Version="[19.0.0,20.0.0)" />
 
     <!--
       Microsoft.AspNetCore.OpenApi is available transitively from the Umbraco packages above, but we
@@ -41,7 +41,7 @@
       their types directly - only Microsoft.AspNetCore.OpenApi / Microsoft.OpenApi types are
       referenced in the composer.
     -->
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

@@ -242,7 +242,7 @@ user to sign another up for email they did not ask for.
 
 `IEmailSender.SendAsync` **silently does nothing** — a debug log, no exception — when neither
 `Smtp:Host` nor `Smtp:PickupDirectoryLocation` is configured, so the code checks
-`CanSendRequiredEmail()` first and the dashboard shows a warning. Without that, alerts would vanish
+`IsEmailConfigured()` first and the dashboard shows a warning. Without that, alerts would vanish
 without trace.
 
 An alert row is written even when the email fails. The dashboard history is the fallback channel;

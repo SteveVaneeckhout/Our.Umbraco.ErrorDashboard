@@ -151,7 +151,7 @@ public sealed class AlertService : IAlertService
 
         // EmailSender swallows the send when no SMTP host and no pickup directory are configured, so
         // without this the alert would vanish with nothing but a debug line to show for it.
-        if (_emailSender.CanSendRequiredEmail() is false)
+        if (_emailSender.IsEmailConfigured() is false)
         {
             _logger.LogWarning(
                 "{Host} is anomalous and {Count} user(s) are subscribed, but Umbraco has no SMTP configuration "
