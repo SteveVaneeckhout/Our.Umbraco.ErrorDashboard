@@ -9,7 +9,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `ErrorReportsReceivedNotification`, published after each batch of reports is stored, so site code can forward reports to Grafana, a log pipeline or anywhere else.
+- `ErrorReportsReceivedNotification`, published after each batch of reports is stored, so site code can forward reports to Grafana, a log pipeline or anywhere else. Handlers run on their own loop, so a slow one never holds up storage.
+- A warning in the log when the reporting policy is skipped because a request looks like plain HTTP, which is what happens behind a TLS-terminating proxy without forwarded headers. The README now explains the proxy setup.
+
+### Fixed
+
+- A new install no longer alerts on its own normal error level. Days before the package started collecting were counted as zero errors, so `MinBaselineDays` never held.
+- A culture-only wildcard domain (stored by Umbraco as `*` plus a node id) no longer becomes an accepted host such as `0.0.4.32`, which made the collector reject every report on a site whose other domains were path-only.
+- The hourly job and *Recompute now* running at the same time no longer count the same reports twice or send the same alert twice.
+- Aggregation catches up on a backlog instead of handling 20 000 reports an hour, and pruning no longer deletes reports that have not been counted yet.
+- A report received slightly out of order can no longer be skipped by aggregation for good.
+- Reports still queued in memory are stored on shutdown instead of being lost.
+- Alert emails go to each subscriber separately instead of listing every subscriber in `To:`.
+- "Last 24 hours" covers 24 hours, not up to 25.
+- The Errors chart labels each day with its own date west of UTC, where it showed the day before.
+- A slow response can no longer overwrite a newer one when changing the period, host, page or filters quickly.
+- After a failed domain lookup, the collector retries Umbraco's domains within seconds instead of falling back to the request host for five minutes.
 
 ## [18.0.0] - 2026-09-26
 

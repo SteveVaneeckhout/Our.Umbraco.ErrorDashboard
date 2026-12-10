@@ -43,12 +43,19 @@ export class ErrorDashboardAlertsElement extends UmbLitElement {
     this._loading = false;
   }
 
+  /** Numbers each history load, so a slow response cannot overwrite a page clicked after it. */
+  #request = 0;
+
   async #loadAlerts() {
+    const request = ++this.#request;
+
     const { data } = await tryExecute(
       this,
       getAlerts({ query: { skip: (this._page - 1) * PAGE_SIZE, take: PAGE_SIZE } }),
       { disableNotifications: false },
     );
+
+    if (request !== this.#request) return;
 
     this._alerts = data?.items ? [...data.items] : [];
     this._total = data?.total ?? 0;

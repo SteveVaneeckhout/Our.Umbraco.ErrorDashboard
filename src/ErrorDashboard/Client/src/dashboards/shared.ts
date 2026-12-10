@@ -76,7 +76,12 @@ export function renderDailyChart(
 
   // Through the controller, so the axis labels follow the backoffice language rather than the
   // browser's - "12 mrt" for a Dutch editor, not "Mar 12".
-  const formatDay = (iso: string) => localize.date(new Date(iso), { month: "short", day: "numeric" });
+  //
+  // In UTC, because that is what a point is: the server buckets whole UTC days and sends each as its
+  // midnight. Formatted in the editor's own timezone, every day west of Greenwich was labelled with
+  // the day before.
+  const formatDay = (iso: string) =>
+    localize.date(new Date(iso), { month: "short", day: "numeric", timeZone: "UTC" });
 
   const bars = series.map((point, index) => {
     // A day with errors always gets a visible sliver, so "one error" never renders identically to

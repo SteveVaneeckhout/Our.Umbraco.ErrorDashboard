@@ -51,7 +51,11 @@ export class ErrorDashboardOverviewElement extends UmbLitElement {
     this.#loadSubscription();
   }
 
+  /** Numbers each load, so a slow response cannot overwrite the one for a newer range or host. */
+  #request = 0;
+
   async #load() {
+    const request = ++this.#request;
     this._loading = true;
 
     const { data } = await tryExecute(
@@ -59,6 +63,8 @@ export class ErrorDashboardOverviewElement extends UmbLitElement {
       getOverview({ query: { days: this._days, host: this._host } }),
       { disableNotifications: false },
     );
+
+    if (request !== this.#request) return;
 
     this._overview = data;
     this._loading = false;

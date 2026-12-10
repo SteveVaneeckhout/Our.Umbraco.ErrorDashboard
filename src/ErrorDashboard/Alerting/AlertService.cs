@@ -24,9 +24,6 @@ public sealed class AlertService : IAlertService
     /// <summary>Worst paths named in the email. Enough to point at a cause, short enough to read.</summary>
     private const int TopPathsInEmail = 10;
 
-    /// <summary>Window the observation is taken over. A rolling day, compared against whole past days.</summary>
-    private static readonly TimeSpan ObservationWindow = TimeSpan.FromHours(24);
-
     private readonly IEmailSender _emailSender;
     private readonly ILogger<AlertService> _logger;
     private readonly IOptionsMonitor<ErrorDashboardOptions> _options;
@@ -88,7 +85,8 @@ public sealed class AlertService : IAlertService
         ErrorDashboardOptions options,
         CancellationToken cancellationToken)
     {
-        DateTime windowStart = now - ObservationWindow;
+        // A rolling day, compared against whole past days.
+        DateTime windowStart = ErrorStatsService.ObservationWindowStart(now);
 
         long observed = await _stats.GetWindowCountAsync(host, windowStart, now, cancellationToken);
 
@@ -109,7 +107,11 @@ public sealed class AlertService : IAlertService
             return false;
         }
 
-        if (IsInCooldown(host, now, options.Alerts.CooldownHours))
+        IReadOnlyList<string> topPaths = await _stats.GetTopPathsAsync(
+            host, windowStart, now, TopPathsInEmail, cancellationToken);
+
+        AlertDto? alert = TryRecordAlert(host, windowStart, now, result, topPaths, options.Alerts.CooldownHours);
+        if (alert is null)
         {
             _logger.LogInformation(
                 "{Host} is still anomalous ({Explanation}) but an alert was already sent within the last {Hours}h.",
@@ -119,17 +121,13 @@ public sealed class AlertService : IAlertService
             return false;
         }
 
-        IReadOnlyList<string> topPaths = await _stats.GetTopPathsAsync(
-            host, windowStart, now, TopPathsInEmail, cancellationToken);
-
         IReadOnlyList<SubscriberResponseModel> subscribers = await _subscriptions.GetSubscribersAsync(cancellationToken);
 
         int sent = await SendAsync(host, result, topPaths, subscribers, cancellationToken);
 
-        RecordAlert(host, windowStart, now, result, topPaths, sent);
-
         if (sent > 0)
         {
+            RecordRecipients(alert, sent);
             await _subscriptions.MarkNotifiedAsync(subscribers.Select(s => s.UserKey), now, cancellationToken);
         }
 
@@ -161,31 +159,33 @@ public sealed class AlertService : IAlertService
             return 0;
         }
 
-        // One message per language rather than one per person: subscribers who share a language share
-        // an identical email, and a single send keeps them on one recipient list the way it always was.
-        // Grouping on the resolved culture, not the raw string, folds "nl" and "nl-NL" together - they
-        // resolve to the same satellite assembly and would otherwise produce two identical mails.
-        IEnumerable<IGrouping<CultureInfo, SubscriberResponseModel>> byCulture = subscribers
-            .GroupBy(subscriber => AlertEmailText.CultureFor(subscriber.Language));
-
+        // One message per subscriber. Sharing one message per language put every subscriber's address
+        // in the To: line of everyone else's copy, which is not the package's to disclose. The text is
+        // still built once per language: keyed on the resolved culture, not the raw string, so "nl" and
+        // "nl-NL" - the same satellite assembly - share it.
+        Dictionary<CultureInfo, (string Subject, string Body)> texts = [];
         var sent = 0;
 
-        foreach (IGrouping<CultureInfo, SubscriberResponseModel> group in byCulture)
+        foreach (SubscriberResponseModel subscriber in subscribers)
         {
-            CultureInfo culture = group.Key;
+            CultureInfo culture = AlertEmailText.CultureFor(subscriber.Language);
+
+            if (texts.TryGetValue(culture, out (string Subject, string Body) text) is false)
+            {
+                text = (
+                    AlertEmailText.Get("Subject", culture, host, result.Observed.ToString("0", culture)),
+                    BuildBody(host, result, topPaths, culture));
+                texts[culture] = text;
+            }
 
             var message = new EmailMessage(
                 from: null,
-                to: [.. group.Select(subscriber => subscriber.Email)],
+                to: [subscriber.Email],
                 cc: null,
                 bcc: null,
                 replyTo: null,
-                subject: AlertEmailText.Get(
-                    "Subject",
-                    culture,
-                    host,
-                    result.Observed.ToString("0", culture)),
-                body: BuildBody(host, result, topPaths, culture),
+                subject: text.Subject,
+                body: text.Body,
                 isBodyHtml: true,
                 attachments: null);
 
@@ -195,14 +195,13 @@ public sealed class AlertService : IAlertService
             }
             catch (Exception ex)
             {
-                // A failed send must not stop the alert being recorded - the dashboard history is the
-                // fallback channel, and losing it too would leave no trace that anything happened.
-                // Nor should one language's failure cost the others their alert.
-                _logger.LogError(ex, "Failed to send the {Culture} error alert for {Host}.", culture.Name, host);
+                // The alert is already in the dashboard history, which is the fallback channel. Nor
+                // should one failed address cost everyone else their alert.
+                _logger.LogError(ex, "Failed to send an error alert for {Host} to one subscriber.", host);
                 continue;
             }
 
-            sent += group.Count();
+            sent++;
         }
 
         _logger.LogInformation("Sent an error alert for {Host} to {Count} subscriber(s).", host, sent);
@@ -256,9 +255,29 @@ public sealed class AlertService : IAlertService
         return body.ToString();
     }
 
-    private bool IsInCooldown(string host, DateTime now, int cooldownHours)
+    /// <summary>
+    ///     Records the alert unless this host already had one within the cooldown - the check and the
+    ///     insert in one locked transaction.
+    /// </summary>
+    /// <returns>The stored alert, or null when the host is still in its cooldown.</returns>
+    /// <remarks>
+    ///     The alert is recorded <em>before</em> any email goes out, which is what makes it a claim.
+    ///     Checking the cooldown, sending, and recording afterwards let two overlapping runs - the hourly
+    ///     job and "Recompute now" - both find no recent alert and both email everyone. Under the lock
+    ///     the second run finds the first one's row. It is the lock aggregation already takes, since
+    ///     Umbraco has none of this package's own.
+    /// </remarks>
+    private AlertDto? TryRecordAlert(
+        string host,
+        DateTime windowStart,
+        DateTime now,
+        AnomalyResult result,
+        IReadOnlyList<string> topPaths,
+        int cooldownHours)
     {
-        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        using IScope scope = _scopeProvider.CreateScope();
+        scope.EagerWriteLock(UmbConstants.Locks.KeyValues);
+
         ISqlSyntaxProvider syntax = scope.SqlContext.SqlSyntax;
 
         int recent = scope.Database.ExecuteScalar<int>(
@@ -270,20 +289,13 @@ public sealed class AlertService : IAlertService
             host,
             now.AddHours(-cooldownHours));
 
-        return recent > 0;
-    }
+        if (recent > 0)
+        {
+            scope.Complete();
+            return null;
+        }
 
-    private void RecordAlert(
-        string host,
-        DateTime windowStart,
-        DateTime now,
-        AnomalyResult result,
-        IReadOnlyList<string> topPaths,
-        int recipientCount)
-    {
-        using IScope scope = _scopeProvider.CreateScope();
-
-        scope.Database.Insert(new AlertDto
+        var alert = new AlertDto
         {
             RaisedUtc = now,
             WindowStartUtc = windowStart,
@@ -293,9 +305,30 @@ public sealed class AlertService : IAlertService
             Scale = result.Scale,
             Score = result.Score,
             BaselineDays = result.BaselineDays,
-            RecipientCount = recipientCount,
+            RecipientCount = 0,
             TopPathsJson = JsonSerializer.Serialize(topPaths),
-        });
+        };
+
+        scope.Database.Insert(alert);
+        scope.Complete();
+
+        return alert;
+    }
+
+    /// <summary>Fills in how many subscribers the recorded alert actually reached.</summary>
+    private void RecordRecipients(AlertDto alert, int recipientCount)
+    {
+        using IScope scope = _scopeProvider.CreateScope();
+        ISqlSyntaxProvider syntax = scope.SqlContext.SqlSyntax;
+
+        scope.Database.Execute(
+            $"""
+             UPDATE {syntax.GetQuotedTableName(AlertDto.TableName_)}
+             SET {syntax.GetQuotedColumnName("recipientCount")} = @0
+             WHERE {syntax.GetQuotedColumnName("id")} = @1
+             """,
+            recipientCount,
+            alert.Id);
 
         scope.Complete();
     }

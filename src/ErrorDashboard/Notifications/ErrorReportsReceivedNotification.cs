@@ -17,14 +17,13 @@ namespace Our.Umbraco.ErrorDashboard.Notifications;
 ///             reports are written up to 500 at a time, and most destinations accept batches too.
 ///         </item>
 ///         <item>
-///             Every report is published exactly once, and only once it is in the database, so whatever
-///             a handler counts matches what the dashboards show. A batch the database refused is not
-///             published.
+///             A report is published only once it is in the database, and never twice. A batch the
+///             database refused is not published.
 ///         </item>
 ///         <item>
-///             Handlers run on the background writer, never in a visitor's request - but the writer waits
-///             for them. A slow handler holds up storage, and if the in-memory buffer fills meanwhile the
-///             oldest reports are dropped. Keep handlers quick, or hand the work to your own queue.
+///             Handlers run in the background, never in a visitor's request, and storage does not wait
+///             for them. Up to 100 stored batches queue up for a slow handler; beyond that the oldest are
+///             skipped, with a warning in the log. On shutdown, handlers get five seconds to finish.
 ///         </item>
 ///         <item>
 ///             An exception from a handler is logged and otherwise ignored: the reports are already
