@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Targets Umbraco 19 and .NET 11. Umbraco 18 carries on as the 18.x line on the new `v18/main` branch.
+
 ### Added
 
 - `ErrorReportsReceivedNotification`, published after each batch of reports is stored, so site code can forward reports to Grafana, a log pipeline or anywhere else.

@@ -145,7 +145,7 @@ public sealed class SubscriptionService : ISubscriptionService
         // Umbraco's EmailSender silently does nothing when neither an SMTP host nor a pickup directory
         // is configured - no exception, just a debug log - so without this check a user could switch
         // alerts on and never learn that nothing would ever be sent.
-        bool canSend = _emailSender.CanSendRequiredEmail();
+        bool canSend = _emailSender.IsEmailConfigured();
 
         return new SubscriptionResponseModel
         {
