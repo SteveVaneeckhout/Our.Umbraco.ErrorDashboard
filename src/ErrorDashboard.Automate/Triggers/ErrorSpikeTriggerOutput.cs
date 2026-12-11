@@ -52,6 +52,22 @@ public sealed class ErrorSpikeTriggerOutput
     /// <summary>
     ///     <see cref="WorstUrls" /> one per line, ready to drop into a message body without a loop.
     /// </summary>
-    [Description("The worst URLs, one per line, ready to drop into a message.")]
+    /// <remarks>
+    ///     The line breaks are real ones. Automate pastes a binding in as it is, so inside a JSON setting
+    ///     - Create Content's properties, an HTTP request body - this breaks the JSON unless it is the whole
+    ///     value and bound with <c>| json</c>. Use <see cref="WorstUrlsHtml" /> there instead.
+    /// </remarks>
+    [Description("The worst URLs, one per line, for a plain-text message. Inside JSON, use worstUrlsHtml or add | json.")]
     public string WorstUrlsText { get; init; } = string.Empty;
+
+    /// <summary>
+    ///     <see cref="WorstUrls" /> as an HTML list, <c>&lt;ul&gt;&lt;li&gt;/path - 404 (37)&lt;/li&gt;…&lt;/ul&gt;</c>, for a
+    ///     rich-text property or an HTML email. Empty when there are no URLs.
+    /// </summary>
+    /// <remarks>
+    ///     One line, HTML-encoded, and free of quotes, backslashes and control characters, so it can sit
+    ///     inside a JSON string as it is - which is where Create Content's properties put it.
+    /// </remarks>
+    [Description("The worst URLs as an HTML list, for rich text or an HTML email. Safe inside a JSON string.")]
+    public string WorstUrlsHtml { get; init; } = string.Empty;
 }

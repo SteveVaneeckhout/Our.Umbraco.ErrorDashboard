@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text;
 using Our.Umbraco.ErrorDashboard.Notifications;
 using Umbraco.Automate.Core.Triggers;
 using UmbConstants = Umbraco.Cms.Core.Constants;
@@ -87,5 +89,40 @@ public sealed class ErrorSpikeTrigger
             WindowStartUtc = alert.WindowStartUtc,
             WorstUrls = [.. alert.TopPaths],
             WorstUrlsText = string.Join('\n', alert.TopPaths),
+            WorstUrlsHtml = ToHtmlList(alert.TopPaths),
         };
+
+    /// <summary>
+    ///     Builds <see cref="ErrorSpikeTriggerOutput.WorstUrlsHtml" />. Paths come from visitors' browsers,
+    ///     so each is HTML-encoded; and since Automate pastes the value into JSON settings unescaped, it
+    ///     must hold nothing a JSON string cannot: no quote (encoded), no backslash, no control character.
+    /// </summary>
+    internal static string ToHtmlList(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var html = new StringBuilder("<ul>");
+        foreach (string path in paths)
+        {
+            html.Append("<li>");
+            foreach (char c in WebUtility.HtmlEncode(path))
+            {
+                if (c == '\\')
+                {
+                    html.Append("&#92;");
+                }
+                else if (char.IsControl(c) is false)
+                {
+                    html.Append(c);
+                }
+            }
+
+            html.Append("</li>");
+        }
+
+        return html.Append("</ul>").ToString();
+    }
 }

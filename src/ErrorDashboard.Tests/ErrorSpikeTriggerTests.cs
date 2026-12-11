@@ -38,6 +38,39 @@ public class ErrorSpikeTriggerTests
         Assert.AreEqual(Alert.WindowStartUtc, output.WindowStartUtc);
         CollectionAssert.AreEqual(new[] { "/old-page - 404 (40)", "/broken.js - 404 (26)" }, output.WorstUrls);
         Assert.AreEqual("/old-page - 404 (40)\n/broken.js - 404 (26)", output.WorstUrlsText);
+        Assert.AreEqual("<ul><li>/old-page - 404 (40)</li><li>/broken.js - 404 (26)</li></ul>", output.WorstUrlsHtml);
+    }
+
+    [TestMethod]
+    public void WorstUrlsHtml_IsEmptyWithoutUrls() =>
+        Assert.AreEqual(string.Empty, ErrorSpikeTrigger.ToHtmlList([]));
+
+    /// <summary>
+    ///     Automate pastes bindings into Create Content's properties JSON unescaped. The text form's line
+    ///     breaks made that JSON invalid, and Automate then dropped every property; the HTML form must
+    ///     survive the same treatment, whatever a visitor's browser put in the path.
+    /// </summary>
+    [TestMethod]
+    public void WorstUrlsHtml_CanBePastedIntoAJsonString()
+    {
+        ErrorSpikeTriggerOutput output = ErrorSpikeTrigger.ToOutput(Alert with
+        {
+            TopPaths = ["/a\"b - 404 (3)", "/c\\d - 404 (2)", "/<script>x</script> - 404 (1)", "/tab\there - 404 (1)"],
+        });
+
+        static string Template(string value) =>
+            "{\r\n    \"articleBody\": \"<p>Errors</p>" + value + "\"\r\n}";
+
+        // The plain list breaks on its line breaks alone - what happened in practice.
+        Assert.Throws<System.Text.Json.JsonException>(
+            () => System.Text.Json.JsonDocument.Parse(Template(ErrorSpikeTrigger.ToOutput(Alert).WorstUrlsText)));
+
+        using var json = System.Text.Json.JsonDocument.Parse(Template(output.WorstUrlsHtml));
+        string body = json.RootElement.GetProperty("articleBody").GetString()!;
+        Assert.AreEqual(
+            "<p>Errors</p><ul><li>/a&quot;b - 404 (3)</li><li>/c&#92;d - 404 (2)</li>"
+            + "<li>/&lt;script&gt;x&lt;/script&gt; - 404 (1)</li><li>/tabhere - 404 (1)</li></ul>",
+            body);
     }
 
     [TestMethod]
