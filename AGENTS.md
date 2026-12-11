@@ -11,6 +11,7 @@ listed on the Umbraco Marketplace, so the public surface and the README are part
 ```
 src/Cms/            the Umbraco host. A development harness, never shipped (IsPackable=false).
 src/ErrorDashboard/ the package
+src/ErrorDashboard.Automate/ the Umbraco Automate trigger - a second package, released with the first
 src/ErrorDashboard.Tests/ MSTest
 scripts/            tooling outside the build
 docs/               architecture, development, upgrading
@@ -21,7 +22,8 @@ docs/               architecture, development, upgrading
 `main` follows the latest Umbraco. Every older Umbraco major that is still supported gets a
 long-lived `v<major>/main` branch - currently `v18/main` for Umbraco 18 and `v17/main` for the
 Umbraco 17 LTS - and the **package major matches the Umbraco major** (19.x from `main`, 18.x from
-`v18/main`, 17.x from `v17/main`), all under the one NuGet ID.
+`v18/main`, 17.x from `v17/main`). The same holds for the add-on `Our.Umbraco.ErrorDashboard.Automate`,
+which is packed and pushed by the same release, at the same version.
 
 - Work on an older line in its **own worktree**
   (`git worktree add ../Our.Umbraco.ErrorDashboard-v18 v18/main`). The SQLite database,
@@ -107,6 +109,11 @@ dotnet format Our.Umbraco.ErrorDashboard.slnx --verify-no-changes
 This package depends on nothing that is not published by **Microsoft or Umbraco**, and that is a
 deliberate constraint, not an accident. Before adding a package, check whether the .NET SDK or
 Umbraco already covers it. SourceLink, for instance, needs no PackageReference - it is in the SDK.
+
+The one exception is `Our.Umbraco.ErrorDashboard.Automate`. It references only `Umbraco.Automate.Core`,
+but that package brings third-party libraries with it (Jint, WorkflowCore, Cronos, JsonSchema.Net).
+That is exactly why the trigger is a separate package: only a site that already runs Automate
+installs it. Never let the main package reference it.
 
 ## Namespaces
 
@@ -262,6 +269,22 @@ disable reflection-based JSON by default; add
 under `src/Cms/`: the SDK globs it into the project and the build fails with
 `CS9298: '#:' directives can be only used in file-based programs`.
 
+**The harness runs Umbraco Automate**, so the trigger can be tried. Automate keeps its data in its
+own SQLite file, `umbraco/Data/Umbraco.Automate.sqlite.db` (`umbracoAutomateDbDSN`), and its first
+boot grants the Admin group the *Automation* section. To see the trigger fire, do the following:
+
+1. Create an **API user** in the Administrators group. A workspace's service account must be an API
+   user, and it needs the Settings section.
+2. Create a workspace and an automation on *Error spike detected* with a *Log Message* step. A step
+   needs no connection to the trigger: an unconnected first step runs.
+3. Post a burst of NEL reports for `localhost`, wait a minute (the settle time), and press
+   *Recompute now*.
+
+The automation's run history then shows the trigger data. To raise several alerts in a row, start the
+site with `ErrorDashboard__Alerts__CooldownHours=0`. The Automate management API is at
+`/umbraco/automate/management/api/v1`, and its OpenAPI document is
+`/umbraco/openapi/automate-management.json`.
+
 **The Bash tool mangles backslashes and can inject control characters into heredocs.** `\\`
 collapses to `\` even inside a quoted heredoc. Anything with awkward escaping should go through a
 file write instead. Use forward slashes for Windows paths - .NET accepts them.
@@ -273,3 +296,8 @@ Version lives in `Directory.Build.props`. A published GitHub Release whose tag i
 packs with `-p:Version=` from the tag and pushes to NuGet using **trusted publishing** - an OIDC
 exchange, no API key. The nuget.org policy is keyed on the workflow **file name**, so `release.yml`
 must not be renamed. Bump `Client/public/umbraco-package.json` too, and add to `CHANGELOG.md`.
+
+One release pushes **both** packages, `Our.Umbraco.ErrorDashboard` and
+`Our.Umbraco.ErrorDashboard.Automate`, at the same version. The trusted-publishing policy must cover
+both IDs. With `--skip-duplicate`, a push that fails for only one of them leaves the other published,
+so fix the cause and re-run the workflow.

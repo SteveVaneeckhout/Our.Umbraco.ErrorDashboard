@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <!--
+    A separate package so that only sites running Umbraco Automate take on Automate and its
+    dependencies. Umbraco ships its own Automate integrations the same way (Umbraco.Forms.Automate,
+    Umbraco.Commerce.Automate). The version is the Error Dashboard's own, from Directory.Build.props,
+    and the project reference below becomes a dependency on that same Error Dashboard version.
+  -->
+  <PropertyGroup>
+    <PackageId>Our.Umbraco.ErrorDashboard.Automate</PackageId>
+    <AssemblyName>Our.Umbraco.ErrorDashboard.Automate</AssemblyName>
+    <RootNamespace>Our.Umbraco.ErrorDashboard.Automate</RootNamespace>
+    <Product>Error Dashboard for Umbraco</Product>
+    <Title>Error Dashboard for Umbraco - Umbraco Automate trigger</Title>
+    <Description>Adds an "Error spike detected" trigger to Umbraco Automate, so an automation can post to Slack, open a ticket or page somebody when the Error Dashboard sees visitors hitting far more errors than usual. Requires Our.Umbraco.ErrorDashboard and Umbraco Automate.</Description>
+    <PackageTags>umbraco umbraco-package umbraco-18 umbraco-automate automate trigger errors monitoring alerts nel</PackageTags>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Umbraco.Automate.Core" Version="[18.0.0,19.0.0)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ErrorDashboard\ErrorDashboard.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Our.Umbraco.ErrorDashboard.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\docs\img\icon.png" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

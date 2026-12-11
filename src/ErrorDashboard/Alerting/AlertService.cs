@@ -5,11 +5,13 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Our.Umbraco.ErrorDashboard.Configuration;
+using Our.Umbraco.ErrorDashboard.Notifications;
 using Our.Umbraco.ErrorDashboard.Persistence.Dtos;
 using Our.Umbraco.ErrorDashboard.Resources;
 using Our.Umbraco.ErrorDashboard.Services;
 using Our.Umbraco.ErrorDashboard.ViewModels;
 using Umbraco.Cms.Api.Common.ViewModels.Pagination;
+using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Mail;
 using Umbraco.Cms.Core.Models.Email;
 using Umbraco.Cms.Infrastructure.Persistence.SqlSyntax;
@@ -25,6 +27,7 @@ public sealed class AlertService : IAlertService
     private const int TopPathsInEmail = 10;
 
     private readonly IEmailSender _emailSender;
+    private readonly IEventAggregator _eventAggregator;
     private readonly ILogger<AlertService> _logger;
     private readonly IOptionsMonitor<ErrorDashboardOptions> _options;
     private readonly IScopeProvider _scopeProvider;
@@ -36,6 +39,7 @@ public sealed class AlertService : IAlertService
         ISubscriptionService subscriptions,
         IEmailSender emailSender,
         IScopeProvider scopeProvider,
+        IEventAggregator eventAggregator,
         IOptionsMonitor<ErrorDashboardOptions> options,
         ILogger<AlertService> logger)
     {
@@ -43,6 +47,7 @@ public sealed class AlertService : IAlertService
         _subscriptions = subscriptions;
         _emailSender = emailSender;
         _scopeProvider = scopeProvider;
+        _eventAggregator = eventAggregator;
         _options = options;
         _logger = logger;
     }
@@ -131,7 +136,37 @@ public sealed class AlertService : IAlertService
             await _subscriptions.MarkNotifiedAsync(subscribers.Select(s => s.UserKey), now, cancellationToken);
         }
 
+        await PublishAsync(ErrorAlert.FromDto(alert, topPaths), cancellationToken);
+
         return true;
+    }
+
+    /// <summary>
+    ///     Tells any <see cref="ErrorAlertRaisedNotification" /> handlers - the Umbraco Automate trigger
+    ///     among them - about the alert.
+    /// </summary>
+    /// <remarks>
+    ///     A throwing handler is third-party code. Letting it out would fail the rest of this run: the
+    ///     other hosts would go unjudged, and pruning would be skipped.
+    /// </remarks>
+    private async Task PublishAsync(ErrorAlert alert, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _eventAggregator.PublishAsync(new ErrorAlertRaisedNotification(alert), cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "A handler for {Notification} failed on the alert for {Host}. The alert is recorded and emailed; only the handler missed it.",
+                nameof(ErrorAlertRaisedNotification),
+                alert.Host);
+        }
     }
 
     private async Task<int> SendAsync(
