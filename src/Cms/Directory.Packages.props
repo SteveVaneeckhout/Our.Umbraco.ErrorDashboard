@@ -13,5 +13,6 @@
     <PackageVersion Include="Umbraco.Cms" Version="17.9.0" />
     <PackageVersion Include="Microsoft.ICU.ICU4C.Runtime" Version="$(UmbracoAppLocalIcuVersion)" />
     <PackageVersion Include="uSync" Version="17.6.4" />
+    <PackageVersion Include="Umbraco.Automate" Version="17.6.1" />
   </ItemGroup>
 </Project>

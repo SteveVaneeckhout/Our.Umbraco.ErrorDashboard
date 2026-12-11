@@ -89,6 +89,28 @@ operational non-event), a minimum ratio to the median, and a cooldown per host.
 Email needs `Umbraco:CMS:Global:Smtp` configured with a `From` address and either a `Host` or a
 `PickupDirectoryLocation`. Without it, Umbraco's sender quietly does nothing.
 
+### Alerts in Umbraco Automate, Slack or anywhere else
+
+With [Umbraco Automate](https://docs.umbraco.com/umbraco-automate), add the trigger package and an
+automation can post to Slack, open a ticket or page somebody when an alert is raised:
+
+```bash
+dotnet add package Our.Umbraco.ErrorDashboard.Automate
+```
+
+It adds an **Error spike detected** trigger, which fires exactly when the alert email goes out and
+can narrow that down to one host or a minimum error count. The next steps can bind to the host, the
+error count, the usual daily count and the worst URLs. See
+[its README](https://github.com/SteveVaneeckhout/Our.Umbraco.ErrorDashboard/blob/v17/main/src/ErrorDashboard.Automate/README.md) for the full list. It is a separate package so
+that sites without Automate never take on Automate's dependencies. Its version always matches this
+package's version.
+
+Without Automate, handle `ErrorAlertRaisedNotification` yourself. It is published once per alert,
+after the alert is recorded and emailed, whether or not anyone is subscribed, and its `Alert` holds
+the same figures the Error Alerts dashboard shows. Handlers run on the hourly job, or on the request
+of whoever pressed *Recompute now*. A handler that throws is logged and does not stop the other
+hosts being judged.
+
 ## Sending reports elsewhere
 
 Every stored report is also published as an Umbraco notification, so your own code can forward it
