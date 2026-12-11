@@ -46,6 +46,7 @@ The trigger can narrow that down further:
 | `${ trigger.score }` | How far outside the usual spread that is; 3.5 and up is a spike by default |
 | `${ trigger.baselineDays }` | Days of history the verdict was based on |
 | `${ trigger.worstUrlsText }` | The worst URLs, one per line, as `/path - 404 (37)` |
+| `${ trigger.worstUrlsHtml }` | The same as an HTML list (`<ul><li>…</li></ul>`), for rich text or an HTML email |
 | `${ trigger.worstUrls }` | The same, as a list |
 | `${ trigger.raisedUtc }`, `${ trigger.windowStartUtc }` | When the alert was raised, and the start of the 24 hours judged |
 | `${ trigger.alertId }` | The alert's id in the Error Alerts history |
@@ -55,6 +56,23 @@ A Slack message could read:
 ```
 :rotating_light: ${ trigger.errorsLast24Hours } errors on ${ trigger.host } in the last 24 hours (usually ${ trigger.usualErrorsPerDay }).
 ${ trigger.worstUrlsText }
+```
+
+**Inside JSON, mind the line breaks.** Automate pastes a binding into a setting as it is, without
+escaping it. `worstUrlsText` holds real line breaks, and a JSON string cannot. Inside a JSON setting,
+such as **Create Content**'s properties or an HTTP request body, bound text like this makes the JSON
+invalid. **Create Content** then ignores *every* property, and the only sign is a warning in the run's
+log. Use `worstUrlsHtml` there, which is safe inside a JSON string. Or, if the URL list is a whole
+value on its own, bind it as `${ trigger.worstUrlsText | json }` with no quotes around it.
+
+A news item from **Create Content**, with a rich-text `articleBody`:
+
+```json
+{
+    "publishDate": "${ trigger.raisedUtc }",
+    "summary": "${ trigger.errorsLast24Hours } errors on ${ trigger.host }, usually ${ trigger.usualErrorsPerDay } a day",
+    "articleBody": "<p>Score ${ trigger.score }. The worst URLs:</p>${ trigger.worstUrlsHtml }"
+}
 ```
 
 The trigger has no **Run now**: its output describes a real alert, and a made-up one would send a
