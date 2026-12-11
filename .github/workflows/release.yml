@@ -67,39 +67,48 @@ jobs:
             echo 'No test project in this repository yet - skipping.'
           fi
 
+      # Two packages, one version: the Automate trigger is released with the dashboard it depends on,
+      # and its dependency on Our.Umbraco.ErrorDashboard is pinned to that same version.
       - name: Pack
-        run: >
-          dotnet pack src/ErrorDashboard/ErrorDashboard.csproj -c Release --no-build -p:BuildClient=false
-          -p:Version=${{ steps.version.outputs.version }} -o artifacts
+        run: |
+          for project in ErrorDashboard ErrorDashboard.Automate; do
+            dotnet pack "src/$project/$project.csproj" -c Release --no-build -p:BuildClient=false \
+              -p:Version=${{ steps.version.outputs.version }} -o artifacts
+          done
 
       # The same assertions ci.yml makes, and they matter more here: this is the last point at
       # which a bad package can still be stopped. A push to NuGet cannot be taken back.
-      - name: Check the package
+      - name: Check the packages
         run: |
           shopt -s nullglob
           packages=(artifacts/*.nupkg)
           symbols=(artifacts/*.snupkg)
-          [ ${#packages[@]} -eq 1 ] || { echo "expected exactly one .nupkg, found ${#packages[@]}"; exit 1; }
-          [ ${#symbols[@]} -eq 1 ] || { echo "expected a .snupkg beside it - have symbols regressed?"; exit 1; }
+          [ ${#packages[@]} -eq 2 ] || { echo "expected exactly two .nupkg files, found ${#packages[@]}"; exit 1; }
+          [ ${#symbols[@]} -eq 2 ] || { echo "expected a .snupkg beside each - have symbols regressed?"; exit 1; }
 
-          case "${packages[0]}" in
-            *"${{ steps.version.outputs.version }}.nupkg") ;;
-            *) echo "packed ${packages[0]}, expected version ${{ steps.version.outputs.version }}"; exit 1 ;;
-          esac
-
-          contents=$(unzip -Z1 "${packages[0]}")
-          echo "$contents"
-
+          contents_of() {
+            local package="artifacts/$1.${{ steps.version.outputs.version }}.nupkg"
+            [ -f "$package" ] || { echo "missing $package - wrong id or version?"; ls artifacts; exit 1; }
+            contents=$(unzip -Z1 "$package")
+            echo "== $1"; echo "$contents"
+          }
           check() { echo "$contents" | grep -q "$1" || { echo "missing from the package: $1"; exit 1; }; }
+
+          contents_of Our.Umbraco.ErrorDashboard
           check "lib/net11.0/Our.Umbraco.ErrorDashboard.dll"
           check "lib/net11.0/Our.Umbraco.ErrorDashboard.xml"
           check "^icon.png$"
           check "^README.md$"
           check "App_Plugins/ErrorDashboard/umbraco-package.json"
-
           if echo "$contents" | grep -q '\.js\.map$'; then
             echo "source maps leaked into the package"; exit 1
           fi
+
+          contents_of Our.Umbraco.ErrorDashboard.Automate
+          check "lib/net11.0/Our.Umbraco.ErrorDashboard.Automate.dll"
+          check "lib/net11.0/Our.Umbraco.ErrorDashboard.Automate.xml"
+          check "^icon.png$"
+          check "^README.md$"
           echo "Package contents look right."
 
       - name: Upload the package

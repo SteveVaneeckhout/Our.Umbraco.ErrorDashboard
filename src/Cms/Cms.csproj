@@ -11,6 +11,8 @@
   <ItemGroup>
     <PackageReference Include="Umbraco.Cms" />
     <PackageReference Include="uSync" />
+    <!-- Only so the Automate trigger can be built and tried here; the main package never needs it. -->
+    <PackageReference Include="Umbraco.Automate" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -37,6 +39,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ErrorDashboard\ErrorDashboard.csproj" />
+    <ProjectReference Include="..\ErrorDashboard.Automate\ErrorDashboard.Automate.csproj" />
   </ItemGroup>
 
 

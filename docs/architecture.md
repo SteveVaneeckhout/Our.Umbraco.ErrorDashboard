@@ -28,6 +28,8 @@ browser  --POST /nel-report------->  NelPolicyMiddleware   (terminal branch, 204
                                           |
                                      ErrorDashboardAggregationJob (hourly)
                                        aggregate -> alert -> prune
+                                                      └─> ErrorAlertRaisedNotification (per alert)
+                                                            └─> Automate trigger (add-on package)
                                           |
                        errorDashboardStatHourly + errorDashboardStatUrlDaily
 ```
@@ -279,6 +281,43 @@ leave no evidence anything happened.
 
 Each subscriber gets their own message. One message per language used to carry every subscriber of
 that language in `To:`, handing each of them everyone else's address.
+
+### Alerts are published, and Automate is a separate package
+
+After the alert is recorded and emailed, `AlertService` publishes `ErrorAlertRaisedNotification`
+with a read-only `ErrorAlert` copy of the row, the way the writer does with `ErrorReport`.
+
+- **It is published whether or not anyone is subscribed, and whether or not email is configured.**
+  A site that routes alerts to Slack instead of email should not need a subscriber to get them.
+- **It is published awaited, inline, after the emails.** This differs from the report notification,
+  which has its own loop. Alerts are rare (one per host per cooldown at most) and run on the hourly
+  job, not in a visitor's request, so a slow handler delays only that run. Running after the emails
+  means a handler cannot hold up the email it duplicates.
+- **A throwing handler is logged and swallowed.** If the exception escaped, the remaining hosts would
+  go unjudged and pruning would be skipped for that run. Cancellation is the exception: it is
+  rethrown.
+
+`src/ErrorDashboard.Automate` (`Our.Umbraco.ErrorDashboard.Automate`) turns the notification into an
+Umbraco Automate trigger with `NotificationTriggerBase`. It is a separate package for two reasons.
+Automate brings Jint, WorkflowCore, Cronos and JsonSchema.Net with it, and this package depends on
+nothing that is not Microsoft's or Umbraco's. And Umbraco ships its own Automate integrations the same
+way (`Umbraco.Forms.Automate`, `Umbraco.Commerce.Automate`).
+
+- **It is versioned and released with this package.** The project reference becomes a dependency on
+  the exact same version of `Our.Umbraco.ErrorDashboard`. Its `Umbraco.Automate.Core` range is a floor
+  like `Umbraco.Cms.*`, and moves only with a port.
+- **The alias `ourErrorDashboard.errorSpikeDetected` is stored in every automation that uses it.**
+  Renaming it orphans them.
+- **The idempotency key is the alert id plus the raise time.** The id alone could repeat if the
+  database were recreated, and Automate would then drop a real alert as a duplicate.
+- **`RequiredSections` is Settings**, where the Error Dashboard lives. The workspace's service
+  account must have it, which is the same access that lets a user see the hosts and URLs the trigger
+  carries.
+- **There is no `ISupportsManualRun`.** *Run now* needs made-up output. Automate's docs warn against
+  faking a real entity, and a made-up alert would post a convincing false alarm to wherever the
+  automation sends it.
+- **Output descriptions use `Json.Schema.Generation.DescriptionAttribute`**, as Automate's own outputs
+  do. That library comes with Automate, so it adds no dependency.
 
 ### Prose is a UI concern, so the API sends data
 

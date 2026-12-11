@@ -27,6 +27,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ErrorDashboard\ErrorDashboard.csproj" />
+    <!-- Brings Umbraco.Automate.Core and its dependencies into the tests only; the main package stays free of them. -->
+    <ProjectReference Include="..\ErrorDashboard.Automate\ErrorDashboard.Automate.csproj" />
   </ItemGroup>
 
 </Project>

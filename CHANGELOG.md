@@ -14,6 +14,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - `ErrorReportsReceivedNotification`, published after each batch of reports is stored, so site code can forward reports to Grafana, a log pipeline or anywhere else. Handlers run on their own loop, so a slow one never holds up storage.
+- `Our.Umbraco.ErrorDashboard.Automate`, a new companion package that adds an **Error spike detected** trigger to Umbraco Automate. An automation can now post to Slack, open a ticket or page somebody when an alert is raised, filtered by host or by a minimum error count.
+- `ErrorAlertRaisedNotification`, published once per alert after it is recorded and emailed, whether or not anyone is subscribed to the email.
 - A warning in the log when the reporting policy is skipped because a request looks like plain HTTP, which is what happens behind a TLS-terminating proxy without forwarded headers. The README now explains the proxy setup.
 
 ### Fixed
