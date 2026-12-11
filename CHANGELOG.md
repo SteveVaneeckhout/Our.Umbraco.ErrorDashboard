@@ -5,11 +5,15 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [19.0.0] - 2026-12-11
+
+The Umbraco 19 line, built from `main` and pinned to `[19.0.0,20.0.0)`. Umbraco 18 carries on as the
+18.x line on the new `v18/main` branch, and the Umbraco 17 LTS as the 17.x line on `v17/main`. The
+additions and fixes below are in 18.1.0 and 17.1.0 as well.
 
 ### Changed
 
-- Targets Umbraco 19 and .NET 11. Umbraco 18 carries on as the 18.x line on the new `v18/main` branch.
+- Targets Umbraco 19 and .NET 11.
 
 ### Added
 
