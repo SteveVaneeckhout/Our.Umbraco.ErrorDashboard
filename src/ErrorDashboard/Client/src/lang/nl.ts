@@ -1,8 +1,8 @@
 /**
- * Language Alias: nl-nl
- * Language Int Name: Dutch (NL)
- * Language Local Name: Nederlands (NL)
- * Language Culture: nl-NL
+ * Language Alias: nl
+ * Language Int Name: Dutch
+ * Language Local Name: Nederlands
+ * Language Culture: nl
  *
  * Typed as `Translation<ErrorDashboardLocalizations>`, so leaving a key out of this file is a build
  * error rather than a silent fall back to English.
