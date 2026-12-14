@@ -234,6 +234,14 @@ stripped from stored paths, because they are noisy and routinely carry personal 
 The reporting endpoint is public by necessity — browsers post to it unauthenticated — so it is rate
 limited, size capped, and accepts reports only for hosts Umbraco actually serves.
 
+## Localization
+
+The dashboards and the alert email are translated into Danish, Dutch, French, German, Italian,
+Norwegian (Bokmål), Polish, Spanish and Swedish, besides English. The dashboards follow each
+editor's *backoffice* language, not the browser's, and the alert email the language of the user it
+is sent to. Adding a language is one TypeScript file and one `.resx` file: see
+[docs/architecture.md](https://github.com/SteveVaneeckhout/Our.Umbraco.ErrorDashboard/blob/main/docs/architecture.md#translating).
+
 ## Documentation
 
 - [Development setup](https://github.com/SteveVaneeckhout/Our.Umbraco.ErrorDashboard/blob/main/docs/development.md) — clone, run, and seed the demo fixture

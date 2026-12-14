@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!--
+    Italian (it) translation of the alert email. Falls back to AlertEmailResources.resx for anything
+    missing here, so a key that is absent arrives in English rather than blank. Serves it and
+    it-IT alike.
+  -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Subject" xml:space="preserve">
+    <value>Picco di errori su {0}: {1} errori nelle ultime 24 ore</value>
+    <comment>{0} host, {1} observed error count.</comment>
+  </data>
+  <data name="Intro" xml:space="preserve">
+    <value>&lt;p&gt;I visitatori incontrano più errori del solito su &lt;strong&gt;{0}&lt;/strong&gt;.&lt;/p&gt;</value>
+    <comment>{0} is the host, already HTML-encoded. Keep the tags.</comment>
+  </data>
+  <data name="Last24Hours" xml:space="preserve">
+    <value>&lt;li&gt;&lt;strong&gt;Ultime 24 ore:&lt;/strong&gt; {0} errori&lt;/li&gt;</value>
+  </data>
+  <data name="Usual" xml:space="preserve">
+    <value>&lt;li&gt;&lt;strong&gt;Valore abituale per questo sito:&lt;/strong&gt; {0} al giorno&lt;/li&gt;</value>
+  </data>
+  <data name="Severity" xml:space="preserve">
+    <value>&lt;li&gt;&lt;strong&gt;Gravità:&lt;/strong&gt; {0} volte la normale variazione giornaliera di questo sito (su {1} giorni di storico)&lt;/li&gt;</value>
+    <comment>{0} score, {1} baseline days.</comment>
+  </data>
+  <data name="WorstUrls" xml:space="preserve">
+    <value>&lt;p&gt;&lt;strong&gt;URL peggiori in quel periodo:&lt;/strong&gt;&lt;/p&gt;</value>
+  </data>
+  <data name="Outro" xml:space="preserve">
+    <value>&lt;p&gt;Apri la dashboard &lt;em&gt;Errori&lt;/em&gt; nella sezione Impostazioni del backoffice per il dettaglio completo.&lt;/p&gt;</value>
+  </data>
+  <data name="CoverageNote" xml:space="preserve">
+    <value>Segnalato dai browser tramite Network Error Logging, supportato solo dai browser basati su Chromium: i totali reali sono più alti.</value>
+  </data>
+</root>
