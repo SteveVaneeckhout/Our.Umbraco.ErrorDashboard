@@ -461,6 +461,11 @@ Umbraco's default culture, so it is loaded whatever the editor's language is and
 fallback; never translate `en.ts` in place, and never give it a regional culture like `en-us`, which
 would *not* be loaded alongside another language and would break the fallback.
 
+Every other language is registered by its bare language code, as core's own packs are: `nl`, not
+`nl-nl`. The registry loads a dictionary whose culture matches the user's language exactly or by its
+language part, so `nl` serves `nl`, `nl-NL` and `nl-BE` alike, while a dictionary registered as
+`nl-nl` is skipped for a user on plain `nl`.
+
 Two guards keep a translation honest, and both fail the build rather than the UI:
 
 - Every non-English file is typed `Translation<ErrorDashboardLocalizations>`, so a missing key is a
