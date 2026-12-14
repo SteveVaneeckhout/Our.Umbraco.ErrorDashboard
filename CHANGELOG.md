@@ -5,7 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [19.1.0] - 2026-12-14
+
+The translations and the fix below are in 18.2.0 and 17.2.0 as well.
 
 ### Added
 
