@@ -30,6 +30,7 @@
   },
   "PackagesByAuthor": [
     "Our.Umbraco.ContentDashboard",
+    "Our.Umbraco.MailQueue",
     "Our.Umbraco.TrueCopy"
   ]
 }
